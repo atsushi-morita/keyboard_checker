@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キーボードテスター</title>
+<style>
+  :root {
+    --bg: #e9ebee;
+    --panel: #f2f3f5;
+    --key: #fbfbfc;
+    --key-edge: #d4d7db;
+    --key-shadow: rgba(31, 35, 40, 0.18);
+    --ink: #1f2328;
+    --ink-soft: #6b7178;
+    --accent: #0f9d8f;
+    --accent-ink: #ffffff;
+    --hit: #cdeeea;
+    --hit-edge: #8fd4cb;
+    --hit-ink: #0b6e64;
+    --chip: #e1e4e8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c;
+      --panel: #1d2025;
+      --key: #242830;
+      --key-edge: #101216;
+      --key-shadow: rgba(0, 0, 0, 0.5);
+      --ink: #e7e9ec;
+      --ink-soft: #8b929b;
+      --accent: #2dd4bf;
+      --accent-ink: #062e29;
+      --hit: #1d3f3b;
+      --hit-edge: #2b6b62;
+      --hit-ink: #7fe6d8;
+      --chip: #2b3038;
+    }
+  }
+
+  html { background: var(--bg); }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 24px 16px 48px;
+    min-height: 100vh;
+    box-sizing: border-box;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Noto Sans Mono", monospace; }
+
+  header {
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h1 { font-size: 1.05rem; font-weight: 700; margin: 0; letter-spacing: 0.02em; }
+  .progress {
+    font-size: 0.85rem;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .progress strong { color: var(--ink); font-weight: 700; }
+  button.reset {
+    font: inherit;
+    font-size: 0.8rem;
+    color: var(--ink);
+    background: var(--chip);
+    border: 1px solid var(--key-edge);
+    border-radius: 8px;
+    padding: 5px 14px;
+    cursor: pointer;
+  }
+  button.reset:hover { border-color: var(--accent); }
+  button.reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* ---- big display ---- */
+  .display {
+    width: 100%;
+    max-width: 960px;
+    background: var(--panel);
+    border: 1px solid var(--key-edge);
+    border-radius: 16px;
+    padding: 26px 20px 22px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-sizing: border-box;
+  }
+  .display .keyname {
+    font-size: clamp(2.4rem, 9vw, 4.5rem);
+    font-weight: 700;
+    line-height: 1.1;
+    min-height: 1.1em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .display .keyname.idle { color: var(--ink-soft); font-size: clamp(1.2rem, 4vw, 1.6rem); font-weight: 500; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .chip {
+    font-size: 0.78rem;
+    background: var(--chip);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .chip b { font-weight: 400; color: var(--ink-soft); margin-right: 6px; }
+  .history {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    min-height: 1.6em;
+    font-size: 0.75rem;
+    color: var(--ink-soft);
+  }
+  .history span {
+    background: var(--chip);
+    border-radius: 6px;
+    padding: 2px 8px;
+    color: var(--ink-soft);
+  }
+
+  /* ---- keyboard ---- */
+  .board-wrap { width: 100%; max-width: 960px; overflow-x: auto; }
+  .board {
+    min-width: 780px;
+    background: var(--panel);
+    border: 1px solid var(--key-edge);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+  .row { display: flex; gap: 6px; }
+  .key {
+    flex-grow: var(--u, 1);
+    flex-basis: 0;
+    min-width: 0;
+    height: 46px;
+    background: var(--key);
+    border: 1px solid var(--key-edge);
+    border-radius: 7px;
+    box-shadow: 0 2px 0 var(--key-shadow);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    color: var(--ink);
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: background 0.12s, transform 0.05s, box-shadow 0.05s;
+  }
+  .row.frow .key { height: 34px; font-size: 0.66rem; }
+  .key.hit { background: var(--hit); border-color: var(--hit-edge); color: var(--hit-ink); }
+  .key.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+    transform: translateY(2px);
+    box-shadow: 0 0 0 var(--key-shadow);
+  }
+  .gap { flex-grow: var(--u, 0.5); flex-basis: 0; }
+
+  .lower {
+    width: 100%;
+    max-width: 960px;
+    display: flex;
+    gap: 16px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .navpad, .arrows {
+    background: var(--panel);
+    border: 1px solid var(--key-edge);
+    border-radius: 14px;
+    padding: 12px;
+    display: grid;
+    gap: 6px;
+    box-sizing: border-box;
+  }
+  .navpad { grid-template-columns: repeat(6, 84px); }
+  .arrows { grid-template-columns: repeat(3, 56px); grid-template-rows: 40px 40px; }
+  .navpad .key, .arrows .key { flex: none; height: 40px; }
+  .arrows .up { grid-column: 2; }
+  .arrows .left { grid-column: 1; grid-row: 2; }
+  .arrows .down { grid-column: 2; grid-row: 2; }
+  .arrows .right { grid-column: 3; grid-row: 2; }
+
+  footer { max-width: 960px; font-size: 0.75rem; color: var(--ink-soft); line-height: 1.7; text-align: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .key { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⌨️ キーボードテスター</h1>
+  <div class="progress">
+    <span>確認済み <strong id="count">0</strong> / <span id="total">0</span> キー</span>
+    <button class="reset" id="reset" type="button">リセット</button>
+  </div>
+</header>
+
+<section class="display" aria-live="polite">
+  <div class="keyname idle mono" id="keyname">この画面をクリックしてから、キーを押してください</div>
+  <div class="chips" id="chips"></div>
+  <div class="history mono" id="history"></div>
+</section>
+
+<div class="board-wrap">
+  <div class="board" id="board">
+    <div class="row frow">
+      <div class="key" data-code="Escape">Esc</div>
+      <div class="gap" style="--u:0.6"></div>
+      <div class="key" data-code="F1">F1</div>
+      <div class="key" data-code="F2">F2</div>
+      <div class="key" data-code="F3">F3</div>
+      <div class="key" data-code="F4">F4</div>
+      <div class="gap" style="--u:0.4"></div>
+      <div class="key" data-code="F5">F5</div>
+      <div class="key" data-code="F6">F6</div>
+      <div class="key" data-code="F7">F7</div>
+      <div class="key" data-code="F8">F8</div>
+      <div class="gap" style="--u:0.4"></div>
+      <div class="key" data-code="F9">F9</div>
+      <div class="key" data-code="F10">F10</div>
+      <div class="key" data-code="F11">F11</div>
+      <div class="key" data-code="F12">F12</div>
+    </div>
+    <div class="row">
+      <div class="key" data-code="Backquote">半/全</div>
+      <div class="key" data-code="Digit1">1</div>
+      <div class="key" data-code="Digit2">2</div>
+      <div class="key" data-code="Digit3">3</div>
+      <div class="key" data-code="Digit4">4</div>
+      <div class="key" data-code="Digit5">5</div>
+      <div class="key" data-code="Digit6">6</div>
+      <div class="key" data-code="Digit7">7</div>
+      <div class="key" data-code="Digit8">8</div>
+      <div class="key" data-code="Digit9">9</div>
+      <div class="key" data-code="Digit0">0</div>
+      <div class="key" data-code="Minus">-</div>
+      <div class="key" data-code="Equal">^</div>
+      <div class="key" data-code="IntlYen">¥</div>
+      <div class="key" data-code="Backspace">BS</div>
+    </div>
+    <div class="row">
+      <div class="key" style="--u:1.5" data-code="Tab">Tab</div>
+      <div class="key" data-code="KeyQ">Q</div>
+      <div class="key" data-code="KeyW">W</div>
+      <div class="key" data-code="KeyE">E</div>
+      <div class="key" data-code="KeyR">R</div>
+      <div class="key" data-code="KeyT">T</div>
+      <div class="key" data-code="KeyY">Y</div>
+      <div class="key" data-code="KeyU">U</div>
+      <div class="key" data-code="KeyI">I</div>
+      <div class="key" data-code="KeyO">O</div>
+      <div class="key" data-code="KeyP">P</div>
+      <div class="key" data-code="BracketLeft">@</div>
+      <div class="key" data-code="BracketRight">[</div>
+      <div class="key" style="--u:1.5" data-code="Enter">Enter</div>
+    </div>
+    <div class="row">
+      <div class="key" style="--u:1.85" data-code="CapsLock">Caps</div>
+      <div class="key" data-code="KeyA">A</div>
+      <div class="key" data-code="KeyS">S</div>
+      <div class="key" data-code="KeyD">D</div>
+      <div class="key" data-code="KeyF">F</div>
+      <div class="key" data-code="KeyG">G</div>
+      <div class="key" data-code="KeyH">H</div>
+      <div class="key" data-code="KeyJ">J</div>
+      <div class="key" data-code="KeyK">K</div>
+      <div class="key" data-code="KeyL">L</div>
+      <div class="key" data-code="Semicolon">;</div>
+      <div class="key" data-code="Quote">:</div>
+      <div class="key" data-code="Backslash">]</div>
+      <div class="key" style="--u:1.15" data-code="Enter">Enter</div>
+    </div>
+    <div class="row">
+      <div class="key" style="--u:2.25" data-code="ShiftLeft">Shift</div>
+      <div class="key" data-code="KeyZ">Z</div>
+      <div class="key" data-code="KeyX">X</div>
+      <div class="key" data-code="KeyC">C</div>
+      <div class="key" data-code="KeyV">V</div>
+      <div class="key" data-code="KeyB">B</div>
+      <div class="key" data-code="KeyN">N</div>
+      <div class="key" data-code="KeyM">M</div>
+      <div class="key" data-code="Comma">,</div>
+      <div class="key" data-code="Period">.</div>
+      <div class="key" data-code="Slash">/</div>
+      <div class="key" data-code="IntlRo">＼ろ</div>
+      <div class="key" style="--u:1.75" data-code="ShiftRight">Shift</div>
+    </div>
+    <div class="row">
+      <div class="key" style="--u:1.25" data-code="ControlLeft">Ctrl</div>
+      <div class="key" style="--u:1.25" data-code="MetaLeft">Win</div>
+      <div class="key" style="--u:1.25" data-code="AltLeft">Alt</div>
+      <div class="key" style="--u:1.25" data-code="NonConvert">無変換</div>
+      <div class="key" style="--u:3.5" data-code="Space">Space</div>
+      <div class="key" style="--u:1.25" data-code="Convert">変換</div>
+      <div class="key" style="--u:1.25" data-code="KanaMode">かな</div>
+      <div class="key" style="--u:1.25" data-code="AltRight">Alt</div>
+      <div class="key" style="--u:1.25" data-code="ContextMenu">Menu</div>
+      <div class="key" style="--u:1.5" data-code="ControlRight">Ctrl</div>
+    </div>
+  </div>
+</div>
+
+<div class="lower">
+  <div class="navpad">
+    <div class="key" data-code="PrintScreen">PrtSc</div>
+    <div class="key" data-code="ScrollLock">ScrLk</div>
+    <div class="key" data-code="Pause">Pause</div>
+    <div class="key" data-code="Insert">Ins</div>
+    <div class="key" data-code="Home">Home</div>
+    <div class="key" data-code="PageUp">PgUp</div>
+    <div class="key" data-code="F13">F13</div>
+    <div class="key" data-code="F14">F14</div>
+    <div class="key" data-code="F15">F15</div>
+    <div class="key" data-code="Delete">Del</div>
+    <div class="key" data-code="End">End</div>
+    <div class="key" data-code="PageDown">PgDn</div>
+  </div>
+  <div class="arrows">
+    <div class="key up" data-code="ArrowUp">↑</div>
+    <div class="key left" data-code="ArrowLeft">←</div>
+    <div class="key down" data-code="ArrowDown">↓</div>
+    <div class="key right" data-code="ArrowRight">→</div>
+  </div>
+</div>
+
+<footer>
+  レイアウトにないキーを押しても上の表示には出ます。ブラウザの制約上、Windowsキー単独・Alt+Tab・Ctrl+W などOSやブラウザが先に取るキー操作は反応しない/画面が切り替わることがあります。全画面(F11)にすると拾えるキーが増えます。
+</footer>
+
+<script>
+  const keyname = document.getElementById('keyname');
+  const chips = document.getElementById('chips');
+  const historyEl = document.getElementById('history');
+  const countEl = document.getElementById('count');
+  const totalEl = document.getElementById('total');
+
+  const keyEls = document.querySelectorAll('.key[data-code]');
+  const codes = new Set();
+  keyEls.forEach(el => codes.add(el.dataset.code));
+  totalEl.textContent = codes.size;
+
+  const hit = new Set();
+  const history = [];
+
+  function displayName(e) {
+    if (e.key === ' ') return 'Space';
+    if (e.key === 'Zenkaku' || e.key === 'Hankaku' || e.key === 'ZenkakuHankaku') return '半角/全角';
+    if (e.key === 'Convert') return '変換';
+    if (e.key === 'NonConvert') return '無変換';
+    if (e.key === 'KanaMode' || e.key === 'Hiragana' || e.key === 'KanjiMode') return 'かな';
+    if (e.key === 'Dead' || e.key === 'Process' || e.key === 'Unidentified') return e.code || e.key;
+    return e.key;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    e.preventDefault();
+
+    const name = displayName(e);
+    keyname.textContent = name;
+    keyname.classList.remove('idle');
+
+    chips.innerHTML = '';
+    const info = [
+      ['code', e.code || '—'],
+      ['key', e.key === ' ' ? '(space)' : e.key],
+      ['keyCode', e.keyCode],
+    ];
+    for (const [label, value] of info) {
+      const c = document.createElement('span');
+      c.className = 'chip mono';
+      const b = document.createElement('b');
+      b.textContent = label;
+      c.appendChild(b);
+      c.appendChild(document.createTextNode(value));
+      chips.appendChild(c);
+    }
+
+    if (!e.repeat) {
+      history.unshift(name);
+      if (history.length > 12) history.pop();
+      historyEl.innerHTML = '';
+      for (const h of history) {
+        const s = document.createElement('span');
+        s.textContent = h;
+        historyEl.appendChild(s);
+      }
+    }
+
+    if (e.code && codes.has(e.code)) hit.add(e.code);
+    countEl.textContent = hit.size;
+
+    document.querySelectorAll(`.key[data-code="${CSS.escape(e.code)}"]`).forEach(el => {
+      el.classList.add('active', 'hit');
+    });
+  });
+
+  window.addEventListener('keyup', (e) => {
+    document.querySelectorAll(`.key[data-code="${CSS.escape(e.code)}"]`).forEach(el => {
+      el.classList.remove('active');
+    });
+  });
+
+  window.addEventListener('blur', () => {
+    document.querySelectorAll('.key.active').forEach(el => el.classList.remove('active'));
+  });
+
+  document.getElementById('reset').addEventListener('click', (e) => {
+    hit.clear();
+    history.length = 0;
+    countEl.textContent = '0';
+    historyEl.innerHTML = '';
+    chips.innerHTML = '';
+    keyname.textContent = 'この画面をクリックしてから、キーを押してください';
+    keyname.classList.add('idle');
+    keyEls.forEach(el => el.classList.remove('hit', 'active'));
+    e.currentTarget.blur();
+  });
+</script>
+</body>
+</html>
